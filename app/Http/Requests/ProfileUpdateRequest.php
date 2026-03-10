@@ -22,9 +22,13 @@ class ProfileUpdateRequest extends FormRequest
                 'string',
                 'lowercase',
                 'email',
+                'in:'.auth()->user()->email,
                 'max:255',
                 Rule::unique(User::class)->ignore($this->user()->id),
             ],
+            'phone' => ['nullable', 'string', 'max:20'],
+            'address' => ['nullable', 'string'],
+            'photo' => ['nullable', 'image', 'max:2048'],
         ];
     }
 }

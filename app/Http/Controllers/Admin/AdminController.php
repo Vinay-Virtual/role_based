@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
+
+use App\Http\Requests\ProfileUpdateRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Redirect;
 use Illuminate\View\View;
 
 class AdminController extends Controller
@@ -15,67 +18,51 @@ class AdminController extends Controller
         return view('admin.admin_master');
     }
 
-    public function usersList(): View
-    {
-        $usersData = User::where('role', 'user')->latest()->get();
-
-        return view('admin.admin_users_list', compact('usersData'));
+    /**
+     * Display the user's profile form.
+     */
+    public function edit(Request $request): View
+    { 
+        return view('admin.profile.admin_edit', [
+            'user' => $request->user(),
+        ]);
     }
 
-    public function viewUser(User $user): View
+    /**
+     * Update the user's profile information.
+     */
+    public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $this->ensureUserRole($user);
+        $request->user()->fill($request->validated());
 
-        return view('admin.admin_user_view', compact('user'));
+        if ($request->user()->isDirty('email')) {
+            $request->user()->email_verified_at = null;
+        }
+
+        $request->user()->save();
+
+        return Redirect::route('admin.profile.edit')->with('status', 'profile-updated');
     }
 
-    public function editUser(User $user): View
+    /**
+     * Delete the user's account.
+     */
+    public function destroy(Request $request): RedirectResponse
     {
-        $this->ensureUserRole($user);
-
-        return view('admin.admin_user_edit', compact('user'));
-    }
-
-    public function updateUser(Request $request, User $user): RedirectResponse
-    {
-        $this->ensureUserRole($user);
-
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email,' . $user->id],
-            'phone' => ['nullable', 'string', 'max:20'],
-            'address' => ['nullable', 'string'],
-            'status' => ['required', 'in:0,1'],
+        $request->validateWithBag('userDeletion', [
+            'password' => ['required', 'current_password'],
         ]);
 
-        $user->name = $validated['name'];
-        $user->email = $validated['email'];
-        $user->phone = $validated['phone'] ?? null;
-        $user->address = $validated['address'] ?? null;
-        $user->status = $validated['status'];
-        $user->save();
+        $user = $request->user();
 
-        return redirect()->route('admin.users')->with('success', 'User updated successfully.');
-    }
-
-    public function deleteUser(User $user): View
-    {
-        $this->ensureUserRole($user);
-
-        return view('admin.admin_user_delete', compact('user'));
-    }
-
-    public function destroyUser(User $user): RedirectResponse
-    {
-        $this->ensureUserRole($user);
+        Auth::logout();
 
         $user->delete();
 
-        return redirect()->route('admin.users')->with('success', 'User deleted successfully.');
-    }
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
 
-    private function ensureUserRole(User $user): void
-    {
-        abort_if($user->role !== 'user', 404);
+        return Redirect::to('/');
     }
+    
 }

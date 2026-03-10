@@ -1,6 +1,7 @@
 <nav x-data="{ open: false }" class="bg-white border-b border-gray-100">
     @php
         $dashboardRoute = Auth::user()->role === 'admin' ? 'admin.dashboard' : 'dashboard';
+        $profileRoute = Auth::user()->role === 'admin' ? 'admin.profile.edit' : 'profile.edit';
     @endphp
 
     <!-- Primary Navigation Menu -->
@@ -38,7 +39,7 @@
                     </x-slot>
 
                     <x-slot name="content">
-                        <x-dropdown-link :href="route('profile.edit')">
+                        <x-dropdown-link :href="route($profileRoute)">
                             {{ __('Profile') }}
                         </x-dropdown-link>
 
